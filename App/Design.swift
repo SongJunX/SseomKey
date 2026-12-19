@@ -98,9 +98,26 @@ struct StylePicker: View {
     @Binding var choice: Choice
     var compact = false
     var body: some View {
-        VStack(spacing:compact ? 13 : 23) {
+        VStack(spacing:compact ? 11 : 15) {
             VStack(alignment:.leading,spacing:11) {
-                Text("Where we are").headerFont()
+                HStack {
+                    Text("Where we are").headerFont()
+                    Spacer()
+                    Menu {
+                        ForEach(Goal.allCases) { goal in
+                            Button { choice.goal = goal } label: {
+                                if choice.intent == goal { Label(goal.rawValue,systemImage:"checkmark") }
+                                else { Text(goal.rawValue) }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing:6) {
+                            Image(systemName:"scope")
+                            Text(choice.intent.rawValue)
+                            Image(systemName:"chevron.down").font(.caption2)
+                        }.softButton()
+                    }.accessibilityIdentifier("goal")
+                }
                 HStack(spacing:4) {
                     ForEach(Stage.allCases) { stage in
                         let selected = choice.stage == stage
@@ -145,7 +162,7 @@ struct StylePicker: View {
                                 Text(tone.rawValue).font(.system(size:14,weight:active ? .bold:.semibold))
                                     .tracking(-0.5).lineLimit(1).minimumScaleFactor(0.73)
                                     .foregroundStyle(active ? Color.accent:Color.ink)
-                            }.padding(.horizontal,3).frame(maxWidth:.infinity).frame(height:compact ? 77:96)
+                            }.padding(.horizontal,3).frame(maxWidth:.infinity).frame(height:compact ? 74:86)
                             .background(active ? Color.tintSoft:Color.card,in:RoundedRectangle(cornerRadius:19))
                             .overlay(RoundedRectangle(cornerRadius:19).stroke(active ? Color(0xFF557D):Color.line,lineWidth:active ? 1.8:1))
                         }.buttonStyle(PressStyle()).accessibilityAddTraits(active ? .isSelected:[])

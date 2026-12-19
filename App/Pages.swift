@@ -4,6 +4,7 @@ struct ReplyCell: View {
     var text:String
     var choice:Choice
     var index:Int?
+    var tip:String?
     @EnvironmentObject private var library:Library
     var body: some View {
         let saved = library.saved.contains { $0.text == text }
@@ -20,7 +21,14 @@ struct ReplyCell: View {
                 Button { library.copy(text) } label: { Label("Copy",systemImage:"doc.on.doc").softButton() }
             }
             Text(text).font(.system(size:18,weight:.medium)).lineSpacing(4).fixedSize(horizontal:false,vertical:true)
-                .textSelection(.enabled).padding(.bottom,4)
+                .textSelection(.enabled).accessibilityIdentifier(index.map { "draft\($0)" } ?? "savedDraft")
+            if let tip {
+                HStack(alignment:.firstTextBaseline,spacing:6) {
+                    Image(systemName:"lightbulb").foregroundStyle(Color.accent)
+                    Text(tip).fixedSize(horizontal:false,vertical:true)
+                        .accessibilityIdentifier("tip\(index ?? 0)")
+                }.font(.system(size:14)).foregroundStyle(Color.quiet)
+            }
         }.padding(17).surface(21)
     }
 }
@@ -42,34 +50,35 @@ struct Results: View {
                 VStack(alignment:.leading,spacing:13) {
                     Text(message).font(.system(size:16)).lineLimit(4).truncationMode(.head)
                         .padding(16).background(Color.card.opacity(0.84),in:RoundedRectangle(cornerRadius:18))
-                    Text([choice.stage.rawValue,choice.tone.rawValue,choice.speech].joined(separator:"  ·  "))
-                        .font(.subheadline.weight(.medium)).foregroundStyle(Color.accent)
+                    Text([choice.stage.rawValue,choice.tone.rawValue,choice.speech,choice.intent.rawValue].joined(separator:"  ·  "))
+                        .font(.footnote.weight(.medium)).foregroundStyle(Color.accent)
                         .padding(.bottom,8).padding(.leading,3)
-                    HStack(spacing:5) {
-                        Text("Pick a reply").headerFont(23)
-                        Spacer()
-                        if replies.busy { ProgressView().controlSize(.small) }
-                        Text(replies.busy ? "Writing…":replies.source).font(.caption).foregroundStyle(Color.quiet)
-                    }.padding(.bottom,2)
-                    ForEach(replies.lines.indices,id:\.self) { i in
-                        ReplyCell(text:replies.lines[i],choice:choice,index:i+1)
+                    if replies.busy {
+                        VStack(spacing:18) {
+                            ProgressView()
+                            Text("Writing replies on this device…").font(.subheadline.bold())
+                        }.frame(maxWidth:.infinity).padding(.vertical,64)
+                    } else if let issue = replies.issue {
+                        Label(issue,systemImage:"info.circle").font(.body).padding(18).surface()
+                            .accessibilityIdentifier("issue")
+                    } else if !replies.drafts.isEmpty {
+                        HStack {
+                            Text("Pick a reply").headerFont(21)
+                            Spacer()
+                            Label("On-device AI",systemImage:"sparkles").font(.caption).foregroundStyle(Color.quiet)
+                        }
+                        ForEach(Array(replies.drafts.enumerated()),id:\.offset) { i, draft in
+                            ReplyCell(text:draft.text,choice:choice,index:i+1,tip:draft.tip)
+                        }
+                        Text("AI can misread a chat. Make sure it sounds like you before sending.")
+                            .font(.footnote).foregroundStyle(Color.quiet).frame(maxWidth:.infinity).padding(.vertical,6)
                     }
-                    Text("Give it a read before you hit send.").font(.footnote).foregroundStyle(Color.quiet)
-                        .frame(maxWidth:.infinity).padding(.vertical,6)
                 }.padding(20)
             }
-            HStack(spacing:10) {
-                if replies.allowsAI {
-                    Button {
-                        replies.more()
-                    } label:{ Label("More ideas",systemImage:"arrow.clockwise").headerFont(16).frame(maxWidth:.infinity).frame(height:58).surface(18) }
-                    ActionButton(title:replies.busy ? "Cancel":"Try AI") {
-                        if replies.busy { replies.cancel() } else { replies.generate() }
-                    }
-                } else {
-                    ActionButton(title:"More replies",icon:"arrow.clockwise") { replies.more() }
-                }
-            }.padding(.horizontal,20).padding(.bottom,12)
+            ActionButton(title:replies.busy ? "Cancel" : (replies.drafts.isEmpty ? "Try again" : "Generate new replies"),
+                         icon:replies.busy ? "stop.fill":"arrow.clockwise") {
+                if replies.busy { back() } else { replies.generate() }
+            }.padding(.horizontal,20).padding(.bottom,12).accessibilityIdentifier("regenerate")
         }
     }
 }
@@ -106,37 +115,46 @@ struct Installation: View {
         ("Use it in a chat","Hold the globe, choose SseomKey, then tap Reply above the keys.")
     ]
     var body:some View {
-        ScrollView {
-            VStack(alignment:.leading,spacing:18) {
-                HStack {
-                    Text("Set up your keyboard").headerFont(27)
-                    Spacer()
-                    HeartArt(size:83)
-                }
-                VStack(alignment:.leading,spacing:21) {
-                    ForEach(steps.indices,id:\.self) { i in
-                        HStack(alignment:.top,spacing:12) {
-                            Text("\(i+1)").font(.headline).foregroundStyle(Color.accent)
-                                .frame(width:32,height:32).background(Color.tintSoft,in:Circle())
-                            VStack(alignment:.leading,spacing:6) {
-                                Text(steps[i].0).headerFont(17)
-                                Text(steps[i].1).font(.subheadline).foregroundStyle(Color.quiet).lineSpacing(3).fixedSize(horizontal:false,vertical:true)
+        VStack(spacing:0) {
+            ScrollView {
+                VStack(alignment:.leading,spacing:18) {
+                    HStack {
+                        Text("Set up your keyboard").headerFont(27)
+                        Spacer()
+                        HeartArt(size:83)
+                    }
+                    VStack(alignment:.leading,spacing:21) {
+                        ForEach(steps.indices,id:\.self) { i in
+                            HStack(alignment:.top,spacing:12) {
+                                Text("\(i+1)").font(.headline).foregroundStyle(Color.accent)
+                                    .frame(width:32,height:32).background(Color.tintSoft,in:Circle())
+                                VStack(alignment:.leading,spacing:6) {
+                                    Text(steps[i].0).headerFont(17)
+                                    Text(steps[i].1).font(.subheadline).foregroundStyle(Color.quiet).lineSpacing(3).fixedSize(horizontal:false,vertical:true)
+                                }
                             }
                         }
+                    }.frame(maxWidth:.infinity,alignment:.leading).padding(20).surface()
+                    ActionButton(title:"Open app settings",icon:"gearshape") {
+                        if let url = URL(string:UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                     }
-                }.frame(maxWidth:.infinity,alignment:.leading).padding(20).surface()
-                ActionButton(title:"Open app settings",icon:"gearshape") {
-                    if let url = URL(string:UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                }
-                Text("Full Access is optional").headerFont(18).padding(.top,6)
-                Text("Type and get replies without Full Access. To paste into the keyboard, enable Allow Full Access for SseomKey. Secure fields and some apps use the system keyboard.")
-                    .font(.subheadline).foregroundStyle(Color.quiet).lineSpacing(4)
+                    Text("Full Access is optional").headerFont(18).padding(.top,6)
+                    Text("Type their text or copy and paste it. Pasting in the keyboard needs Full Access. AI replies require iOS 26 or later with Apple Intelligence ready.")
+                        .font(.subheadline).foregroundStyle(Color.quiet).lineSpacing(4)
+                }.padding(.horizontal,21).padding(.bottom,16)
+            }.scrollDismissesKeyboard(.interactively)
+            HStack(spacing:9) {
                 TextField("Try your keyboard here",text:$sample,axis:.vertical)
-                    .lineLimit(1...3).focused($focus).padding(18).surface(17).autocorrectionDisabled()
+                    .lineLimit(1...3).frame(maxWidth:.infinity,alignment:.leading).focused($focus).padding(15).surface(17).autocorrectionDisabled()
                     .accessibilityIdentifier("testField")
-                if focus { Button { focus = false; sample = "" } label:{ Text("Finish testing").softButton() } }
-            }.padding(.horizontal,21).padding(.bottom,16)
-        }.scrollDismissesKeyboard(.interactively)
+                if focus {
+                    Button { focus = false; sample = "" } label: {
+                        Image(systemName:"checkmark.circle.fill").font(.title)
+                            .foregroundStyle(Color.accent).frame(width:42,height:44)
+                    }.accessibilityLabel("Finish testing")
+                }
+            }.padding(.horizontal,18).padding(.vertical,10)
+        }
     }
 }
 struct SettingsView:View {
@@ -147,13 +165,14 @@ struct SettingsView:View {
         NavigationStack {
             List {
                 Section("Suggestions") {
-                    Label(OnDevice.available ? "On-device AI available":"Built-in replies",systemImage:"sparkles")
-                    Text("SseomKey offers built-in replies for familiar topics. On supported devices you can try on-device AI. We use it automatically for unfamiliar topics when available. Messages flagged as sensitive use built-in suggestions. Always review replies before sending.")
+                    Label(OnDevice.issue ?? "On-device Apple Intelligence is ready",systemImage:"sparkles")
+                    Text("Apple Foundation Models uses the chat, your note, relationship, style and goal to write replies and coaching tips. You need iOS 26 or later and Apple Intelligence. Always review replies before sending.")
+                    Text("Chats are never read automatically. Paste one message or label turns with Me and Them. End with their message. Only the last 600 characters are used.")
                 }
                 Section("Privacy policy") {
                     Label("No data collected",systemImage:"lock.shield")
                     Text("SseomKey processes your messages and keystrokes on this device. We never send them to a server or use them for ads, tracking, or training. Even with Full Access, we only request clipboard text when you tap Paste.")
-                    Text("We do not keep a message history. Bookmarked replies and their style settings are stored in the app. Tap the bookmark again or clear all below to remove them. Device backups may include app data. Copied replies expire from this device’s clipboard after ten minutes.")
+                    Text("Screenshots, recognized text, incoming messages and notes are not saved. Bookmarked replies and their style settings are stored in the app. Tap the bookmark again or clear all below to remove them. Device backups may include app data. Copied replies expire from this device’s clipboard after ten minutes.")
                     Text("Tapping a suggestion in the keyboard inserts it in the host app. That app controls sending and storage. Remove the keyboard in Settings → General → Keyboard → Keyboards.")
                     Button("Clear saved replies",role:.destructive) { confirm = true }.disabled(library.saved.isEmpty)
                 }

@@ -23,48 +23,75 @@ final class Flow: XCTestCase {
     func testConversation() {
         tap("Try an example")
         snap("compose")
-        tap("Playful")
-        tap("Polished")
+        tap("Flirty")
         tap("suggest")
-        XCTAssertTrue(app.staticTexts["You caught me. I was going for subtle."].waitForExistence(timeout:3))
+        let first = app.staticTexts["draft1"].firstMatch
+        guard first.waitForExistence(timeout:220) else {
+            snap("failed")
+            return XCTFail(app.staticTexts.allElementsBoundByIndex.map { $0.label }.joined(separator:" | "))
+        }
+        let text = first.label
+        XCTAssertFalse(text.isEmpty)
+        XCTAssertTrue(app.staticTexts["tip1"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["draft3"].firstMatch.exists)
         snap("replies")
+        sleep(2)
         if app.buttons["Unsave reply"].firstMatch.exists { tap("Unsave reply") }
         tap("Save reply")
         tap("Copy")
-        XCTAssertTrue(app.staticTexts["Reply copied"].waitForExistence(timeout:2))
+        XCTAssertTrue(app.staticTexts["Reply copied"].waitForExistence(timeout:3))
         tap("Edit")
         tap("Saved")
-        XCTAssertTrue(app.staticTexts["You caught me. I was going for subtle."].exists)
+        let saved = app.staticTexts["savedDraft"].firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout:3))
+        XCTAssertEqual(saved.label,text)
         snap("saved")
         tap("Unsave reply")
         tap("Keyboard")
         snap("setup")
     }
+    func waitForInput(_ field: XCUIElement, _ text: String) {
+        let updated = XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == %@",text),object:field)
+        if XCTWaiter.wait(for:[updated],timeout:12) != .completed {
+            snap("inputMismatch")
+            XCTAssertEqual(field.value as? String,text)
+        }
+    }
     func testExtension() throws {
         tap("Keyboard")
         let field = app.textFields["testField"].firstMatch
         field.tap()
-        // Only exercise a keyboard that has been enabled and selected by the tester.
-        _ = app.buttons["Paste"].firstMatch.waitForExistence(timeout:8)
+        let reply = app.buttons["openReplies"].firstMatch
+        _ = reply.waitForExistence(timeout:8)
         snap("keyboard")
-        try XCTSkipUnless(app.buttons["Paste"].firstMatch.exists, "Enable SseomKey in the simulator first.")
+        try XCTSkipUnless(reply.exists, "Enable and select SseomKey on the simulator first.")
         sleep(1)
-        let paste = app.buttons["Paste"].firstMatch
-        let replyButton = paste.coordinate(withNormalizedOffset:CGVector(dx:0,dy:0.5))
-            .withOffset(CGVector(dx:-42,dy:0))
-        replyButton.tap()
+        reply.tap()
         snap("panel")
         sleep(1)
         tap("Try an example")
+        let option = app.buttons["candidate0"].firstMatch
+        guard option.waitForExistence(timeout:220) else {
+            snap("extensionFailure")
+            return XCTFail(app.staticTexts.allElementsBoundByIndex.map { $0.label }.joined(separator:" | "))
+        }
         snap("three")
+        let text = option.label
+        XCTAssertFalse(text.isEmpty)
         sleep(2)
-        tap("Playful")
+        tap("Show tips")
+        XCTAssertTrue(app.buttons["coach0"].firstMatch.waitForExistence(timeout:4))
         sleep(1)
-        tap("you caught me. i was going for subtle")
+        snap("tips")
+        sleep(2)
+        tap("coach0")
+        sleep(1)
+        tap("candidate0")
+        waitForInput(field,text)
         sleep(1)
         tap("!")
-        sleep(1)
-        XCTAssertEqual(field.value as? String,"you caught me. i was going for subtle!")
+        waitForInput(field,text+"!")
         snap("inserted")
+        sleep(2)
     }
 }

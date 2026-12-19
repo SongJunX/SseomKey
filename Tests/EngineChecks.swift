@@ -1,7 +1,7 @@
 import Foundation
 
 @main struct EngineChecks {
- static func main() {
+ @MainActor static func main() async {
     var checks = 0
     func expect(_ condition: Bool, _ reason: String) {
         precondition(condition, reason)
@@ -37,24 +37,51 @@ import Foundation
     var hangul = Hangul()
     _ = hangul.input("ㅅ",after:nil)
     expect(!hangul.input("ㅏ",after:"x").erase,"cursor moved")
-    for topic in Replies.topics + [Replies.general] {
-        for tone in Tone.allCases {
-            for stage in Stage.allCases {
-                for polite in [true,false] {
-                    for round in 0...2 {
-                        let set = topic.options(Choice(tone:tone,stage:stage,polite:polite),round:round)
-                        expect(set.count == 3 && Set(set).count == 3 && set.allSatisfy { $0.count < 75 && !$0.isEmpty },"duplicate or long")
-                    }
-                }
-            }
-        }
+    let chat = Conversation("나: 어제 말한 전시 볼까?\n상대: 금요일 오후는 어때?\n ")
+    expect(chat.incoming == "금요일 오후는 어때?" && chat.history == "나: 어제 말한 전시 볼까?", "roles")
+    expect(Conversation("[Sam] [오후 3:09] 안녕!").incoming == "안녕!", "Kakao export")
+    expect(Conversation("Me: hello\nThem: coffee?").incoming == "coffee?", "English markers")
+    expect(Conversation("Me: hello").warning != nil && Conversation("나: 안녕").warning != nil, "outgoing last")
+    expect(Conversation("hey\nPlease don't contact me").warning != nil, "no contact")
+    expect(Conversation("다시는 연락하지 마").warning != nil, "no contact")
+    expect(Conversation("그냥 친구로 지냈으면 좋겠어").declining, "boundary")
+    expect(!Conversation("let's just be friends").appropriate(Draft(text:"Give us a chance?", tip:""),polite:false), "pressure")
+    expect(Conversation("잘 가").warning == nil && Conversation("").warning != nil, "input")
+    expect(String(repeating:"가", count:701).message.count == 600, "length")
+    let sample = (1...3).map { Draft(text:"Test 문장 \($0)",tip:"Tip 조언 \($0)") }
+    expect(chat.accepts(sample,avoiding:[]), "valid response")
+    expect(!chat.accepts(sample,avoiding:[sample[1].text]), "regeneration excludes previous replies")
+    expect(!chat.accepts([sample[0],sample[1],sample[0]],avoiding:[]), "duplicate")
+    expect(!chat.accepts(Array(sample.prefix(2)),avoiding:[]), "incomplete response")
+    expect(!chat.appropriate(Draft(text:"오늘 아침에 일어났어",tip:""),polite:false),"invented time")
+    expect(!chat.appropriate(Draft(text:"금요일 3시 괜찮아",tip:""),polite:false),"invented hour")
+    expect(chat.appropriate(Draft(text:"금요일 3시 괜찮아",tip:""),polite:false,note:"3시 가능"),"hour supplied by me")
+    let original = Choice(tone:.play,stage:.first,polite:true)
+    let decoded = try? JSONDecoder().decode(Choice.self,from:JSONEncoder().encode(original))
+    expect(decoded?.intent == .natural, "older bookmarks")
+    var calls = 0
+    let state = Suggestions { msg, choice, note, old in
+        calls += 1
+        if msg == "old" { try? await Task.sleep(for:.milliseconds(50));return sample }
+        if msg == "failed" { throw CoachError.failed }
+        expect(msg == Replies.examples[0] && choice == original && note == "Sunday", "model receives context")
+        if calls == 2 { expect(old == sample.map(\.text), "avoid old suggestions") }
+        return sample
     }
-    for m in ["please stop", "I need space", "I’m not interested", "leave me alone", "I am upset", "I don’t want to", "I had a hard day"] {
-        expect(Replies.topic(m).sensitive,m)
-    }
-    expect(Replies.topic(Replies.examples[0]).options(Choice(),round:0)[0].contains("trying a little harder"),"jealousy")
-    expect(Replies.topic("free this weekend?").options(Choice(),round:0)[0].contains("hoping"),"weekend")
-    expect(String(repeating:"가",count:701).message.count == 600,"limit")
-    print("PASS \(checks) checks | 11,172 syllables, edits, contexts and reply sets")
+    state.start(Replies.examples[0],original,note:"Sunday")
+    expect(state.busy && state.drafts.isEmpty, "no initial templates")
+    while state.busy { await Task.yield() }
+    expect(state.drafts == sample && calls == 1,"model is default")
+    state.generate()
+    while state.busy { await Task.yield() }
+    state.start("old",original)
+    await Task.yield()
+    state.start("failed",original)
+    while state.busy { await Task.yield() }
+    try? await Task.sleep(for:.milliseconds(70))
+    expect(state.drafts.isEmpty && state.issue != nil,"failure and cancellation do not leak stale drafts")
+    state.reset()
+    expect(!state.busy && state.issue == nil && state.drafts.isEmpty,"clear")
+    print("PASS \(checks) checks | 11,172 syllables, edits, conversation roles, validation and generation state")
  }
 }

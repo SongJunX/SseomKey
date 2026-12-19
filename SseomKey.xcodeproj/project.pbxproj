@@ -19,9 +19,11 @@
 		79AC3FE20DB6581958AA2E92 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 702ECC5DDB2F16E4F0E8EA51 /* PrivacyInfo.xcprivacy */; };
 		8095F1DC2C092AFC5F7E48E8 /* Suggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 320DE9A7BC41BAD58ABC8C6A /* Suggestions.swift */; };
 		8921E490EBB0D3976CA301BE /* OnDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = BECBC178E0B0D2A36DD41424 /* OnDevice.swift */; };
+		8ADE851C292D91808FA21058 /* ChatReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 869C96A5F859C1104BF07ADB /* ChatReader.swift */; };
 		99227EEF9DB9A6DF660EA2A7 /* Hangul.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E18116E8BAD05F6C83A0F5 /* Hangul.swift */; };
 		9C99611D25DC789ABE602D37 /* KeyboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D62925FE41F1FAEFA0A3795 /* KeyboardView.swift */; };
 		D652FFB4A299B10B7A26107A /* OnDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = BECBC178E0B0D2A36DD41424 /* OnDevice.swift */; };
+		E916324504C0786B8C3EF9A2 /* ChatImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BDC69B44451AEE441778FDB /* ChatImport.swift */; };
 		EC50E35E074843E58C0C41A4 /* Suggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 320DE9A7BC41BAD58ABC8C6A /* Suggestions.swift */; };
 		EFF71F60D8FA362EADE2EB9F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 702ECC5DDB2F16E4F0E8EA51 /* PrivacyInfo.xcprivacy */; };
 		F841B3F80E57B1486AE5ABC3 /* Reply.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3736BD7E45B5555421989D1 /* Reply.swift */; };
@@ -69,6 +71,8 @@
 		68DF03912BA63735081AE2BC /* SseomKeyboard.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = SseomKeyboard.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		6AF98B2C86B9BBAA5B99BCE5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		702ECC5DDB2F16E4F0E8EA51 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		7BDC69B44451AEE441778FDB /* ChatImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatImport.swift; sourceTree = "<group>"; };
+		869C96A5F859C1104BF07ADB /* ChatReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatReader.swift; sourceTree = "<group>"; };
 		9B07572FDE36E1A264B7EB12 /* SseomKeyUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SseomKeyUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		BECBC178E0B0D2A36DD41424 /* OnDevice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDevice.swift; sourceTree = "<group>"; };
 		CE4765AD22ACC69075E0675C /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
@@ -112,6 +116,8 @@
 			isa = PBXGroup;
 			children = (
 				11AFCF27DA8723BC06B56311 /* Assets.xcassets */,
+				7BDC69B44451AEE441778FDB /* ChatImport.swift */,
+				869C96A5F859C1104BF07ADB /* ChatReader.swift */,
 				CE4765AD22ACC69075E0675C /* Design.swift */,
 				6AF98B2C86B9BBAA5B99BCE5 /* Info.plist */,
 				F3D115C21CD22BE748A6ED22 /* Pages.swift */,
@@ -289,6 +295,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E916324504C0786B8C3EF9A2 /* ChatImport.swift in Sources */,
+				8ADE851C292D91808FA21058 /* ChatReader.swift in Sources */,
 				5036E469F6DC5FE3338A2DCC /* Design.swift in Sources */,
 				5A73D7D0338A94EE6B25FC01 /* Hangul.swift in Sources */,
 				D652FFB4A299B10B7A26107A /* OnDevice.swift in Sources */,
@@ -385,7 +393,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -405,7 +413,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -528,7 +536,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -542,7 +550,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

@@ -1,63 +1,63 @@
 import SwiftUI
 
 @MainActor final class Suggestions: ObservableObject {
-    @Published private(set) var lines: [String] = []
+    @Published private(set) var drafts: [Draft] = []
     @Published private(set) var busy = false
-    @Published private(set) var source = ""
-    @Published private(set) var allowsAI = false
+    @Published private(set) var issue: String?
     private var task: Task<Void,Never>?
-    private var round = 0
     private var message = ""
+    private var note = ""
     private var choice = Choice()
-    private var manual = false
+    private var previous = [String]()
+    typealias Writer = (String, Choice, String, [String]) async throws -> [Draft]
+    private let writer: Writer
 
-    func start(_ text: String, _ style: Choice) {
+    init(writer: @escaping Writer = OnDevice.generate) {
+        self.writer = writer
+    }
+
+    func start(_ text: String, _ style: Choice, note: String = "") {
         reset()
-        guard !text.message.isEmpty else { return }
         message = text.message
+        self.note = String(note.clean.prefix(140))
         choice = style
-        let topic = Replies.topic(message)
-        allowsAI = !topic.sensitive && OnDevice.available
-        lines = topic.options(style,round:0)
-        source = "Built-in"
-        manual = topic.triggers.isEmpty
-        if manual && allowsAI { generate() }
+        generate()
     }
 
-    func more() {
-        cancel()
-        round = (round+1)%3
-        lines = Replies.topic(message).options(choice, round:round)
-        source = "Built-in"
-    }
     func generate() {
-        guard allowsAI && !busy else { return }
+        guard !busy, !message.isEmpty else { return }
+        issue = nil
         busy = true
-        let input = message, style = choice, old = manual && source != "On-device AI" ? [] : lines
-        task = Task { [weak self] in
-            let fresh = await OnDevice.generate(message:input,choice:style,avoiding:old)
-            guard !Task.isCancelled, let self else { return }
-            if let fresh {
-                self.lines = fresh
-                self.source = "On-device AI"
-            } else {
-                self.more()
-                self.source = "Built-in fallback"
+        drafts = []
+        task = Task { [weak self, writer, message, choice, note, previous] in
+            do {
+                let fresh = try await writer(message, choice, note, previous)
+                guard !Task.isCancelled, let self else { return }
+                self.drafts = fresh
+                self.previous = fresh.map(\.text)
+            } catch {
+                guard !Task.isCancelled else { return }
+                self?.issue = error.localizedDescription
             }
-            self.busy = false
+            self?.busy = false
+            self?.task = nil
         }
     }
+
     func cancel() {
         task?.cancel()
         task = nil
         busy = false
     }
+
     func reset() {
         cancel()
-        lines = []
         message = ""
-        source = ""
-        round = 0
-        allowsAI = false
+        note = ""
+        previous = []
+        drafts = []
+        issue = nil
     }
+
+    deinit { task?.cancel() }
 }

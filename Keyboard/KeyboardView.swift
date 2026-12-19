@@ -82,7 +82,7 @@ struct KeyboardView: View {
             if board.mode == .draft {
                 Button { board.show(.replies) } label:{ Image(systemName:"chevron.backward").frame(width:30,height:35) }.accessibilityLabel("Back")
                 HStack {
-                    Text(board.message.isEmpty ? "Type their message":board.message)
+                    Text(board.message.isEmpty ? "Type their message":board.message.replacingOccurrences(of:"\n",with:"  ·  "))
                         .foregroundStyle(board.message.isEmpty ? .secondary:.primary).lineLimit(1).truncationMode(.head)
                     Spacer(minLength:0)
                     if !board.message.isEmpty {
@@ -94,7 +94,7 @@ struct KeyboardView: View {
                 Button { board.show(.replies) } label: {
                     Label("Reply",systemImage:"heart.fill").font(.system(size:15,weight:.bold)).foregroundStyle(.white)
                         .padding(.horizontal,15).frame(maxHeight:.infinity).background(Color.rose,in:Capsule())
-                }
+                }.accessibilityIdentifier("openReplies")
                 Button { board.paste();if board.mode == .typing { board.mode = .replies } } label: {
                     Label("Paste",systemImage:"doc.on.clipboard").font(.system(size:14,weight:.medium))
                         .padding(.horizontal,7).frame(maxHeight:.infinity).contentShape(Rectangle())
@@ -120,6 +120,7 @@ private struct ReplyBoard:View {
     @ObservedObject var board: KeyboardState
     @ObservedObject var replies: Suggestions
     let small:Bool
+    @State private var showTips = false
     var body:some View {
         VStack(spacing:small ? 3:6) {
             HStack(spacing:6) {
@@ -128,7 +129,7 @@ private struct ReplyBoard:View {
                 Button { board.show(.draft) } label:{
                     HStack(spacing:6) {
                         Image(systemName:"pencil")
-                        Text(board.message.isEmpty ? "Type here":board.message).lineLimit(1).truncationMode(.head)
+                        Text(board.message.isEmpty ? "Type here":Conversation(board.message).incoming).lineLimit(1).truncationMode(.head)
                         Spacer(minLength:1)
                     }.padding(.horizontal,9).frame(maxWidth:.infinity,maxHeight:.infinity).background(Color(uiColor:.secondarySystemGroupedBackground),in:RoundedRectangle(cornerRadius:11))
                 }.accessibilityLabel("Type their message")
@@ -149,14 +150,23 @@ private struct ReplyBoard:View {
                     HStack(spacing:3) { Text(board.choice.stage.rawValue); Image(systemName:"chevron.down").font(.caption2) }
                 }
                 Button(board.choice.speech) { board.choice.polite.toggle();board.recommend() }
-                Spacer(minLength:0)
-                if replies.busy { ProgressView().controlSize(.mini) }
-                if replies.allowsAI {
-                    Button(replies.busy ? "Stop":"Try AI") { if replies.busy { replies.cancel() } else { replies.generate() } }
-                        .foregroundStyle(Color.rose)
+                Menu {
+                    ForEach(Goal.allCases) { goal in
+                        Button(goal.rawValue) { board.choice.goal = goal; board.recommend() }
+                    }
+                } label: {
+                    Text(board.choice.intent.rawValue).lineLimit(1).minimumScaleFactor(0.7)
                 }
-                if !replies.lines.isEmpty {
-                    Button { replies.more() } label: { Image(systemName:"arrow.clockwise").frame(width:28,height:29) }.accessibilityLabel("Refresh replies")
+                Spacer(minLength:0)
+                if !replies.drafts.isEmpty {
+                    Button { showTips.toggle() } label: {
+                        Image(systemName:showTips ? "text.bubble.fill":"lightbulb")
+                    }.accessibilityLabel(showTips ? "Show replies":"Show tips")
+                }
+                if !board.message.clean.isEmpty {
+                    Button { if replies.busy { replies.cancel() } else { replies.generate() } } label: {
+                        Image(systemName:replies.busy ? "stop.fill":"arrow.clockwise")
+                    }.accessibilityLabel(replies.busy ? "Stop":"Regenerate")
                 }
             }.fontWeight(.medium).buttonStyle(.bordered).controlSize(.small).frame(height:small ? 26:32)
             HStack(spacing:4) {
@@ -171,31 +181,42 @@ private struct ReplyBoard:View {
                     }.accessibilityAddTraits(active ? .isSelected:[])
                 }
             }.frame(height:small ? 26:33)
-            if replies.lines.isEmpty {
+            if replies.drafts.isEmpty {
                 VStack(spacing:small ? 4:10) {
-                    Text("What did they say?").font(.headline)
-                    Text(board.hint.isEmpty ? "Enter a message to get three replies.":board.hint)
-                        .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    Button("Try an example") { board.message = Replies.examples[0];board.show(.replies) }
-                        .foregroundStyle(Color.rose).bold().padding(6)
-                }.frame(maxWidth:.infinity,maxHeight:.infinity).padding(.horizontal,10)
+                    if replies.busy {
+                        ProgressView()
+                        Text("Writing replies on this device…").font(.subheadline)
+                    } else if board.message.clean.isEmpty {
+                        Text("What did they say?").font(.headline)
+                        Text(board.hint.isEmpty ? "Type or paste their last message.":board.hint)
+                            .font(.footnote).foregroundStyle(.secondary)
+                        Button("Try an example") { board.message = Replies.examples[0];board.show(.replies) }
+                            .foregroundStyle(Color.rose).bold().padding(5)
+                    } else {
+                        Text(replies.issue ?? "Generation stopped.").font(.footnote)
+                        Button("Try again") { replies.generate() }.foregroundStyle(Color.rose).bold()
+                    }
+                }.multilineTextAlignment(.center).frame(maxWidth:.infinity,maxHeight:.infinity).padding(.horizontal,10)
                     .background(Color(uiColor:.secondarySystemGroupedBackground),in:RoundedRectangle(cornerRadius:14))
             } else {
                 if !board.hint.isEmpty {
-                    Button(board.hint) {board.hint = ""}.font(.caption2).lineLimit(1).minimumScaleFactor(0.65)
+                    Button(board.hint) { board.hint = "" }.font(.caption2).lineLimit(1).minimumScaleFactor(0.65)
                 }
-                ForEach(replies.lines,id:\.self) { reply in
-                    Button { board.insert(reply) } label:{
+                ForEach(Array(replies.drafts.enumerated()),id:\.offset) { i, draft in
+                    Button { if showTips { showTips = false } else { board.insert(draft.text) } } label:{
                         HStack(spacing:5) {
-                            Text(reply).multilineTextAlignment(.leading).lineLimit(2).minimumScaleFactor(0.79)
+                            Text(showTips ? draft.tip:draft.text).multilineTextAlignment(.leading).lineLimit(small ? 2:3).minimumScaleFactor(0.74)
                             Spacer(minLength:0)
-                            Image(systemName:"arrow.up.left").foregroundStyle(Color.rose)
+                            Image(systemName:showTips ? "lightbulb":"arrow.up.left").foregroundStyle(Color.rose)
                         }.padding(.horizontal,12).frame(maxWidth:.infinity,maxHeight:.infinity)
                             .background(Color(uiColor:.secondarySystemGroupedBackground),in:RoundedRectangle(cornerRadius:11))
-                    }.accessibilityHint("Insert into your conversation")
+                    }.accessibilityIdentifier(showTips ? "coach\(i)":"candidate\(i)")
+                        .accessibilityLabel(showTips ? draft.tip:draft.text)
+                        .accessibilityHint(showTips ? "Show replies":"Insert in the current text field")
                 }
             }
         }.font(.system(size:small ? 13:15)).frame(maxHeight:.infinity)
+            .onChange(of:replies.busy) { _,busy in if busy { showTips = false } }
     }
 }
 

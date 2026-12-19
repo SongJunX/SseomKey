@@ -59,6 +59,7 @@ struct RootView: View {
     @StateObject private var replies = Suggestions()
     @State private var screen = Screen.home
     @State private var message = ""
+    @State private var note = ""
     @State private var choice = Choice()
     @State private var settings = false
     @State private var showing = false
@@ -85,8 +86,8 @@ struct RootView: View {
                             showing = false
                         }
                     } else {
-                        Composer(message:$message,choice:$choice) {
-                            replies.start(message,choice)
+                        Composer(message:$message,note:$note,choice:$choice) {
+                            replies.start(message,choice,note:note)
                             showing = true
                         }
                     }
@@ -135,10 +136,12 @@ struct RootView: View {
 
 struct Composer: View {
     @Binding var message:String
+    @Binding var note:String
     @Binding var choice:Choice
     var perform:()->Void
     @State private var example = 0
     @FocusState private var editing:Bool
+    @FocusState private var writingNote:Bool
     @EnvironmentObject private var library:Library
     var body:some View {
         GeometryReader { area in
@@ -152,30 +155,38 @@ struct Composer: View {
                         }.font(.system(size:small ? 31 : 37,weight:.heavy,design:.rounded))
                             .tracking(-1.7).lineLimit(1).minimumScaleFactor(0.78)
                         Spacer()
-                        HeartArt(size:small ? 108:min(148,area.size.width*0.36)).padding(.trailing,6)
-                    }.padding(.leading,3).frame(height:small ? 114:min(162,area.size.height*0.22))
-                        .padding(.bottom,small ? 9:15)
+                        HeartArt(size:small ? 83:min(119,area.size.width*0.31)).padding(.trailing,6)
+                    }.padding(.leading,3).frame(height:small ? 86:min(128,area.size.height*0.165))
+                        .padding(.bottom,small ? 6:9)
                     VStack(alignment:.leading,spacing:9) {
                         HStack {
-                            Text("Their message").headerFont(17)
+                            Text("Their text").headerFont(17).lineLimit(1).minimumScaleFactor(0.74)
                             Spacer()
                             if !message.isEmpty {
-                                Button { message = ""; editing = true } label: {
+                                Button { message = ""; note = ""; editing = true } label: {
                                     Image(systemName:"xmark.circle.fill").font(.title3).foregroundStyle(Color.hint)
                                         .frame(width:30,height:34)
                                 }.accessibilityLabel("Clear message")
                             }
+                            ChatImport { chat in
+                                message = chat
+                                note = ""
+                                editing = false
+                                writingNote = false
+                            }
                             Button {
                                 if let text = UIPasteboard.general.string?.message, !text.isEmpty {
                                     message = text
+                                    note = ""
+                                    writingNote = false
                                     editing = false
                                 } else { library.notify("Copy some text first") }
                             } label: {
                                 Label("Paste",systemImage:"doc.on.clipboard").softButton()
                             }
                         }
-                        TextField("",text:$message,prompt:Text("Type or paste what they said").foregroundStyle(Color.hint),axis:.vertical)
-                            .lineLimit(2...4).font(.system(size:17)).focused($editing).accessibilityLabel("Their message")
+                        TextField("",text:$message,prompt:Text("Paste one text or a chat ending with their message").foregroundStyle(Color.hint),axis:.vertical)
+                            .lineLimit(2...4).font(.system(size:16)).accessibilityIdentifier("conversation").focused($editing).accessibilityLabel("Their message")
                             .autocorrectionDisabled().textInputAutocapitalization(.never)
                             .onChange(of:message) { _,new in
                                 if new.count > 600 { message = new.message;library.notify("Using the last 600 characters") }
@@ -183,6 +194,8 @@ struct Composer: View {
                         HStack {
                             Button {
                                 message = Replies.examples[example]
+                                note = ""
+                                writingNote = false
                                 example = (example+1) % Replies.examples.count
                                 editing = false
                             } label: {
@@ -192,22 +205,33 @@ struct Composer: View {
                             Spacer()
                             Text("\(message.count) / 600").font(.system(size:13,design:.rounded)).foregroundStyle(Color.hint)
                         }
-                    }.padding(.horizontal,19).padding(.vertical,15).surface()
-                        .overlay { if editing { RoundedRectangle(cornerRadius:23).stroke(Color.accent.opacity(0.5),lineWidth:1.5) } }
-                    Spacer(minLength:small ? 17:24)
+                        Divider()
+                        HStack {
+                            Image(systemName:"pencil.line").foregroundStyle(Color.accent)
+                            TextField("What I want to say or do (optional)",text:$note,axis:.vertical)
+                                .lineLimit(1...3).font(.subheadline).focused($writingNote)
+                                .accessibilityIdentifier("personalNote").autocorrectionDisabled()
+                                .onChange(of:note) { _,new in
+                                    if new.count > 140 { note = String(new.prefix(140)) }
+                                }
+                        }.frame(minHeight:27)
+                    }.padding(.horizontal,18).padding(.vertical,13).surface()
+                        .overlay { if editing || writingNote { RoundedRectangle(cornerRadius:23).stroke(Color.accent.opacity(0.5),lineWidth:1.5) } }
+                    Spacer(minLength:small ? 13:18)
                     StylePicker(choice:$choice,compact:small)
-                    Spacer(minLength:small ? 19:26)
-                    ActionButton(title:"Get replies") {
+                    Spacer(minLength:small ? 15:21)
+                    ActionButton(title:"Get AI replies") {
                         guard !message.clean.isEmpty else {
                             editing = true
                             library.notify("Enter a message or try an example")
                             return
                         }
                         editing = false
+                        writingNote = false
                         perform()
                     }.accessibilityIdentifier("suggest")
                 }.padding(.horizontal,21).padding(.bottom,small ? 17:23).frame(minHeight:area.size.height)
-                    .contentShape(Rectangle()).onTapGesture { editing = false }
+                    .contentShape(Rectangle()).onTapGesture { editing = false; writingNote = false }
             }.scrollDismissesKeyboard(.interactively)
         }
     }
