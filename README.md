@@ -4,6 +4,14 @@ An English reply keyboard for iPhone. Type an incoming message, pick a tone, and
 
 Sseom is the Korean word for the in-between stage when two people are starting to like each other.
 
+<p align="center">
+  <img width="30%" src="Media/compose.png" alt="Choose a tone for a message">
+  <img width="30%" src="Media/replies.png" alt="Three playful reply options">
+  <img width="30%" src="Media/keyboard.png" alt="Reply panel inside the iOS keyboard">
+</p>
+
+[Watch the 24-second iPhone simulator demo](https://github.com/SongJunX/SseomKey/releases/download/v1.0.0/SseomKey-English-X.mp4)
+
 ## Try it
 
 Open **SseomKey.xcodeproj** in Xcode, select the **SseomKey** scheme, and run on an iPhone simulator. Tap **Try an example** and **Get replies**. No signup, API keys or package downloads are required.
@@ -30,7 +38,7 @@ Tools/build.sh sim
 DEVICE="iPhone 18 Pro Max" Tools/build.sh test
 ```
 
-Use the name of an installed simulator for DEVICE. The fast checks cover every modern Hangul syllable, deletion and built-in suggestion combinations. The UI test exercises the English app. To regenerate the project after adding new files, use XcodeGen 2.49.1 with project.yml. Run Tools/art.sh to rerender the original app icon and characters using the included C++ source.
+Use the name of an installed simulator for DEVICE. The fast checks cover every modern Hangul syllable, deletion and built-in suggestion combinations. The UI tests exercise the English app and its keyboard. The keyboard test is optional. For that test, enable the keyboard first and select it in the simulator’s test field. It skips if SseomKey is unavailable. To regenerate the project after adding new files, use XcodeGen 2.49.1 with project.yml. Run Tools/art.sh to rerender the original app icon and characters using the included C++ source.
 
 | Directory | Contents |
 | --- | --- |

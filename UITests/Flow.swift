@@ -40,4 +40,31 @@ final class Flow: XCTestCase {
         tap("Keyboard")
         snap("setup")
     }
+    func testExtension() throws {
+        tap("Keyboard")
+        let field = app.textFields["testField"].firstMatch
+        field.tap()
+        // Only exercise a keyboard that has been enabled and selected by the tester.
+        _ = app.buttons["Paste"].firstMatch.waitForExistence(timeout:8)
+        snap("keyboard")
+        try XCTSkipUnless(app.buttons["Paste"].firstMatch.exists, "Enable SseomKey in the simulator first.")
+        sleep(1)
+        let paste = app.buttons["Paste"].firstMatch
+        let replyButton = paste.coordinate(withNormalizedOffset:CGVector(dx:0,dy:0.5))
+            .withOffset(CGVector(dx:-42,dy:0))
+        replyButton.tap()
+        snap("panel")
+        sleep(1)
+        tap("Try an example")
+        snap("three")
+        sleep(2)
+        tap("Playful")
+        sleep(1)
+        tap("you caught me. i was going for subtle")
+        sleep(1)
+        tap("!")
+        sleep(1)
+        XCTAssertEqual(field.value as? String,"you caught me. i was going for subtle!")
+        snap("inserted")
+    }
 }
